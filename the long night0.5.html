@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Long Night - Survival</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background-color: #000;
+        font-family: "Courier New", Courier, monospace;
+      }
+      #ui-container {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        color: #fff;
+        pointer-events: none;
+        text-shadow: 2px 2px 4px #000;
+        z-index: 5;
+      }
+      .stat-box {
+        margin-bottom: 10px;
+      }
+      .label {
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        opacity: 0.8;
+      }
+      .value {
+        font-size: 24px;
+        font-weight: bold;
+      }
+
+      #inventory-status {
+        margin-top: 20px;
+        padding: 5px 10px;
+        background: rgba(255, 157, 0, 0.2);
+        border-left: 3px solid #ff9d00;
+        display: none;
+      }
+
+      /* Help Overlay - Frameless & Animated */
+      #help-overlay {
+        position: absolute;
+        top: 30px;
+        right: 30px;
+        color: #fff;
+        padding: 10px;
+        font-size: 14px;
+        line-height: 1.6;
+        pointer-events: none;
+        z-index: 100;
+        opacity: 0;
+        transition: opacity 1s ease-in-out;
+        text-align: right;
+        text-shadow:
+          0 0 10px #000,
+          1px 1px 2px #000; /* Clearly visible without frame */
+        border: none;
+        background: none;
+      }
+
+      .vitals-container {
+        position: absolute;
+        bottom: 30px;
+        right: 30px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: flex-end;
+        z-index: 5;
+        color: #fff;
+      }
+      .scale-wrapper {
+        width: 250px;
+        height: 10px;
+        border: 1.5px solid rgba(255, 255, 255, 0.8);
+        border-radius: 10px;
+        overflow: hidden;
+        background: rgba(0, 0, 0, 0.5);
+      }
+      .bar {
+        height: 100%;
+        width: 100%;
+        transition: width 0.1s linear;
+      }
+      #stamina-bar {
+        background: #fff;
+      }
+      #warmth-bar {
+        background: #00e1ff;
+      }
+
+      #status-container {
+        position: absolute;
+        bottom: 150px;
+        right: 30px;
+        display: none;
+        flex-direction: column;
+        align-items: flex-end;
+        z-index: 5;
+      }
+      #status-bar-wrapper {
+        width: 375px;
+        height: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      #status-bar-fill {
+        height: 100%;
+        width: 100%;
+        background: #ff4444;
+      }
+      #status-text {
+        color: #fff;
+        font-size: 12px;
+        text-transform: uppercase;
+        margin-bottom: 5px;
+        letter-spacing: 2px;
+      }
+
+      #crosshair {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 6px;
+        height: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+
+      #overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background: rgba(0, 0, 0, 0.92);
+        color: white;
+        z-index: 10;
+        text-align: center;
+        padding: 20px;
+      }
+
+      #difficulty-menu {
+        display: flex;
+        gap: 15px;
+        margin-top: 25px;
+      }
+
+      .diff-btn {
+        padding: 10px 20px;
+        background: transparent;
+        color: #ccc;
+        border: 1px solid #444;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.2s;
+        font-size: 14px;
+        letter-spacing: 1px;
+      }
+
+      .diff-btn:hover {
+        border-color: #fff;
+        color: #fff;
+      }
+      .diff-btn.active {
+        border-color: #ff9d00;
+        color: #ff9d00;
+        background: rgba(255, 157, 0, 0.1);
+      }
+
+      #start-btn {
+        padding: 12px 40px;
+        font-size: 18px;
+        background: transparent;
+        color: #ff9d00;
+        border: 2px solid #ff9d00;
+        cursor: pointer;
+        font-family: inherit;
+        margin-top: 30px;
+        transition: all 0.3s;
+        text-transform: uppercase;
+        letter-spacing: 3px;
+      }
+      #start-btn:hover {
+        background: #ff9d00;
+        color: #000;
+      }
+
+      #message-box {
+        position: absolute;
+        bottom: 120px;
+        width: 100%;
+        text-align: center;
+        color: #ff9d00;
+        font-size: 18px;
+        font-weight: bold;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.5s;
+      }
+
+      #stun-vignette {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(
+          circle,
+          transparent 20%,
+          rgba(100, 0, 0, 0.8) 100%
+        );
+        pointer-events: none;
+        opacity: 0;
+        z-index: 2;
+      }
+
+      #frost-vignette {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(
+          circle,
+          transparent 50%,
+          rgba(0, 225, 255, 0.3) 100%
+        );
+        pointer-events: none;
+        opacity: 0;
+        z-index: 1;
+      }
+
+      #wind-alert {
+        position: absolute;
+        top: 50%;
+        width: 100%;
+        text-align: center;
+        color: #00e1ff;
+        font-size: 40px;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 10px;
+        pointer-events: none;
+        opacity: 0;
+        z-index: 3;
+        text-shadow: 0 0 20px rgba(0, 225, 255, 0.8);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="ui-container">
+      <div class="stat-box">
+        <div class="label">Time until Dawn</div>
+        <div id="night-timer" class="value">05:00</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">Fire Fuel</div>
+        <div id="fire-timer" class="value" style="color: #ff9d00">00:45</div>
+      </div>
+      <div id="inventory-status">
+        <div class="label" style="color: #ff9d00">Carrying Wood</div>
+      </div>
+    </div>
+
+    <div id="help-overlay">
+      <b>HOW TO SURVIVE</b><br />
+      [WASD] Locomotion<br />
+      [L-SHIFT] Adrenaline / Sprint<br />
+      [L-CLICK] Interact / Maintain Fire<br />
+      Branches restore thermal energy at the center.
+    </div>
+
+    <div id="status-container">
+      <div id="status-text">Incapacitated</div>
+      <div id="status-bar-wrapper">
+        <div id="status-bar-fill"></div>
+      </div>
+    </div>
+
+    <div class="vitals-container">
+      <div>
+        <div
+          class="label"
+          style="color: #fff; font-size: 10px; margin-bottom: 3px"
+        >
+          Warmth
+        </div>
+        <div class="scale-wrapper"><div id="warmth-bar" class="bar"></div></div>
+      </div>
+      <div>
+        <div
+          class="label"
+          style="color: #fff; font-size: 10px; margin-bottom: 3px"
+        >
+          Stamina
+        </div>
+        <div class="scale-wrapper">
+          <div id="stamina-bar" class="bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="message-box"></div>
+    <div id="stun-vignette"></div>
+    <div id="frost-vignette"></div>
+    <div id="wind-alert">Blizzard Incoming</div>
+
+    <div id="overlay">
+      <h1 id="status-title">THE LONG NIGHT</h1>
+      <div
+        id="instructions"
+        style="
+          max-width: 600px;
+          color: #ccc;
+          margin-bottom: 10px;
+          line-height: 1.6;
+          font-size: 14px;
+        "
+      >
+        Thermal regulation is mandatory. Avoid predators. Survive until dawn.
+      </div>
+
+      <div class="label" style="margin-top: 20px">Difficulty Protocol</div>
+      <div id="difficulty-menu">
+        <button class="diff-btn" data-mode="EASY">SURVIVOR</button>
+        <button class="diff-btn active" data-mode="NORMAL">STALKER</button>
+        <button class="diff-btn" data-mode="HARD">INTERLOPER</button>
+      </div>
+
+      <button id="start-btn">BEGIN SURVIVAL</button>
+    </div>
+
+    <script>
+      /**
+       * --- MASTER LOGICAL CONFIGURATION ---
+       */
+      const CONFIG = {
+        GAME_DURATION: 300,
+        INITIAL_FIRE_TIME: 45,
+        MAX_FIRE_TIME: 120,
+        MAX_BRANCHES: 45,
+        BRANCH_SPAWN_INTERVAL: 8.0,
+        BRANCH_RECOVERY_VALUE: 25,
+        TREE_DENSITY: 500,
+        WIND_INTERVAL: 60,
+        WIND_DURATION: 8.0,
+        WIND_CHANCE: 0.2,
+        WIND_FUEL_PENALTY: 0.5,
+        WALK_SPEED: 6.5,
+        SPRINT_MULT: 1.8,
+        PHYSICS_ACCEL: 80.0,
+        PHYSICS_FRIC: 10.0,
+        PLAYER_RADIUS: 0.7,
+        STAMINA_MAX: 100,
+        STAMINA_DRAIN: 40,
+        STAMINA_REGEN: 15,
+        WARMTH_MAX: 100,
+        WARMTH_DRAIN: 6.5,
+        WARMTH_REGEN: 30,
+        WARMTH_SAFE_RADIUS: 13.0,
+        BLIZZARD_DRAIN_MULT: 2.5,
+        WOLF_COUNT: 6,
+        WOLF_STUN_DURATION: 3.5,
+        WOLF_GRACE_DURATION: 5.0,
+        WOLF_SPEED_HUNT: 5.4,
+        WOLF_SPEED_PATROL: 2.8,
+        WOLF_SPEED_FLEE: 7.0,
+        WOLF_FIRE_FEAR_RADIUS: 14.5,
+        WOLF_DETECTION_RADIUS_MULT: 2.5,
+      };
+
+      const DIFFICULTY_PROTOCOLS = {
+        EASY: {
+          displayName: "Survivor",
+          overrides: {
+            INITIAL_FIRE_TIME: 60,
+            WIND_CHANCE: 0.2,
+            WARMTH_DRAIN: 2.0,
+            WOLF_COUNT: 4,
+            WOLF_STUN_DURATION: 2.0,
+          },
+        },
+        NORMAL: {
+          displayName: "Stalker",
+          overrides: {
+            INITIAL_FIRE_TIME: 45,
+            WIND_CHANCE: 0.4,
+            WARMTH_DRAIN: 4.0,
+            WOLF_COUNT: 4,
+            WOLF_STUN_DURATION: 3.5,
+          },
+        },
+        HARD: {
+          displayName: "Interloper",
+          overrides: {
+            INITIAL_FIRE_TIME: 30,
+            WIND_CHANCE: 0.5,
+            WARMTH_DRAIN: 8.0,
+            WOLF_COUNT: 6,
+            WOLF_STUN_DURATION: 6.0,
+          },
+        },
+      };
+
+      // --- Core State ---
+      let selectedField = "NORMAL";
+      let gameActive = false,
+        fireTime = CONFIG.INITIAL_FIRE_TIME,
+        nightTime = CONFIG.GAME_DURATION;
+      let stamina = CONFIG.STAMINA_MAX,
+        warmth = CONFIG.WARMTH_MAX;
+      let nextWindTime = CONFIG.WIND_INTERVAL,
+        windActive = false,
+        windTimer = 0;
+      let nextBranchTime = CONFIG.BRANCH_SPAWN_INTERVAL;
+      let branches = [],
+        wolves = [],
+        treePositions = [],
+        isCarryingWood = false;
+      let isStunned = false,
+        stunTimer = 0,
+        graceTimer = 0,
+        footstepTimer = 0;
+      let pitch = 0,
+        yaw = 0;
+      let moveForward = false,
+        moveBackward = false,
+        moveLeft = false,
+        moveRight = false,
+        isSprinting = false;
+      let velocity = new THREE.Vector3();
+
+      const nightSky = new THREE.Color(0x010103),
+        dawnSky = new THREE.Color(0x2b1e3b);
+      const dawnAmbient = 0.4,
+        dayAmbient = 1.0;
+
+      // --- Acoustic Management ---
+      class SoundManager {
+        constructor() {
+          this.ctx = null;
+          this.master = null;
+          this.noiseBuffer = null;
+        }
+        init() {
+          if (this.ctx) return;
+          try {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.master = this.ctx.createGain();
+            this.master.connect(this.ctx.destination);
+            this.master.gain.value = 0.3;
+            const bSize = 2 * this.ctx.sampleRate;
+            this.noiseBuffer = this.ctx.createBuffer(
+              1,
+              bSize,
+              this.ctx.sampleRate,
+            );
+            const data = this.noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bSize; i++) data[i] = Math.random() * 2 - 1;
+            this.playFire();
+            this.playMusic();
+            this.setupWindNode();
+          } catch (e) {
+            console.error("Acoustic synchronization failure", e);
+          }
+        }
+        resume() {
+          if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+        }
+        playFire() {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          src.loop = true;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.value = 400;
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0.05;
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.master);
+          src.start();
+        }
+        setupWindNode() {
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          src.loop = true;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.value = 600;
+          src.connect(filter);
+          filter.connect(this.windGain);
+          this.windGain.connect(this.master);
+          src.start();
+        }
+        setWindIntensity(val) {
+          if (this.windGain)
+            this.windGain.gain.setTargetAtTime(
+              val * 0.25,
+              this.ctx.currentTime,
+              0.5,
+            );
+        }
+        playFootstep(sf = 1) {
+          if (!this.ctx) return;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = "triangle";
+          o.frequency.setValueAtTime(
+            120 + Math.random() * 50,
+            this.ctx.currentTime,
+          );
+          o.frequency.exponentialRampToValueAtTime(
+            30,
+            this.ctx.currentTime + 0.1,
+          );
+          g.gain.setValueAtTime(0.04 * sf, this.ctx.currentTime);
+          g.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.1);
+          o.connect(g);
+          g.connect(this.master);
+          o.start();
+          o.stop(this.ctx.currentTime + 0.1);
+        }
+        playAction(f, t = "sine", v = 0.1) {
+          if (!this.ctx) return;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = t;
+          o.frequency.setValueAtTime(f, this.ctx.currentTime);
+          o.frequency.exponentialRampToValueAtTime(
+            10,
+            this.ctx.currentTime + 0.1,
+          );
+          g.gain.setValueAtTime(v, this.ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+          o.connect(g);
+          g.connect(this.master);
+          o.start();
+          o.stop(this.ctx.currentTime + 0.1);
+        }
+        playWolf() {
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const duration = 1.5;
+
+          const o1 = this.ctx.createOscillator();
+          const o2 = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+
+          const lfo = this.ctx.createOscillator();
+          const lfoGain = this.ctx.createGain();
+
+          o1.type = "sawtooth";
+          o2.type = "sawtooth";
+          lfo.type = "sine";
+          lfo.frequency.value = 40;
+          lfoGain.gain.value = 0.03;
+          [o1, o2].forEach((o, i) => {
+            const baseFreq = 80 - i * 2;
+            o.frequency.setValueAtTime(baseFreq, now);
+            o.frequency.exponentialRampToValueAtTime(120, now + 0.3);
+            o.frequency.exponentialRampToValueAtTime(10, now + duration);
+          });
+
+          lfo.connect(lfoGain);
+          lfoGain.connect(g.gain);
+
+          g.gain.setValueAtTime(0, now);
+          g.gain.linearRampToValueAtTime(0.1, now + 0.1);
+          g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          o1.connect(g);
+          o2.connect(g);
+          g.connect(this.master || this.ctx.destination);
+
+          o1.start(now);
+          o2.start(now);
+          lfo.start(now);
+
+          o1.stop(now + duration);
+          o2.stop(now + duration);
+          lfo.stop(now + duration);
+        }
+        playMusic() {
+          const playNote = (f) => {
+            if (!gameActive || !this.ctx) return;
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = "sine";
+            o.frequency.value = f;
+            g.gain.setValueAtTime(0, this.ctx.currentTime);
+            g.gain.linearRampToValueAtTime(0.02, this.ctx.currentTime + 2);
+            g.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 6);
+            o.connect(g);
+            g.connect(this.master);
+            o.start();
+            o.stop(this.ctx.currentTime + 6);
+          };
+          setInterval(() => {
+            if (gameActive)
+              playNote([90, 110, 140][Math.floor(Math.random() * 3)]);
+          }, 7000);
+        }
+      }
+      const sound = new SoundManager();
+
+      // --- Rendering System Initialization ---
+      const scene = new THREE.Scene();
+      scene.background = nightSky.clone();
+      scene.fog = new THREE.FogExp2(0x010103, 0.07);
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000,
+      );
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(window.devicePixelRatio);
+      document.body.appendChild(renderer.domElement);
+      const ambientLight = new THREE.AmbientLight(0x0a0a1a, dawnAmbient);
+      scene.add(ambientLight);
+
+      // Core Campfire
+      const fireGroup = new THREE.Group();
+      const fireLight = new THREE.PointLight(0xff6600, 2, 25);
+      fireLight.position.set(0, 1.2, 0);
+      fireGroup.add(fireLight);
+      const fireMesh = new THREE.Mesh(
+        new THREE.ConeGeometry(0.4, 1.4, 6),
+        new THREE.MeshBasicMaterial({
+          color: 0xffaa00,
+          transparent: true,
+          opacity: 0.9,
+        }),
+      );
+      fireMesh.position.y = 0.7;
+      fireGroup.add(fireMesh);
+      const outerFireMesh = new THREE.Mesh(
+        new THREE.ConeGeometry(0.6, 1.6, 6),
+        new THREE.MeshBasicMaterial({
+          color: 0xff4400,
+          transparent: true,
+          opacity: 0.4,
+        }),
+      );
+      outerFireMesh.position.y = 0.8;
+      fireGroup.add(outerFireMesh);
+      const glowMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.5, 16, 16),
+        new THREE.MeshBasicMaterial({
+          color: 0xff3300,
+          transparent: true,
+          opacity: 0.1,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      glowMesh.position.y = 1;
+      fireGroup.add(glowMesh);
+      for (let i = 0; i < 5; i++) {
+        const log = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12, 0.12, 1.2),
+          new THREE.MeshStandardMaterial({ color: 0x1a0a00 }),
+        );
+        log.rotation.z = Math.PI / 2;
+        log.rotation.y = (i * Math.PI) / 2.5;
+        log.position.y = 0.1;
+        fireGroup.add(log);
+      }
+      scene.add(fireGroup);
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(500, 500),
+        new THREE.MeshStandardMaterial({ color: 0xddeeff, roughness: 1 }),
+      );
+      ground.rotation.x = -Math.PI / 2;
+      scene.add(ground);
+
+      // Environment Generation
+      function createTree(x, z) {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.3, 0.4, 3),
+          new THREE.MeshStandardMaterial({ color: 0x110800 }),
+        );
+        trunk.position.y = 1.5;
+        tree.add(trunk);
+        const leaves = new THREE.Mesh(
+          new THREE.ConeGeometry(2, 6, 6),
+          new THREE.MeshStandardMaterial({ color: 0x021202 }),
+        );
+        leaves.position.y = 5;
+        tree.add(leaves);
+        tree.position.set(x, 0, z);
+        scene.add(tree);
+        treePositions.push({ x, z, radius: 0.7 });
+      }
+      for (let i = 0; i < CONFIG.TREE_DENSITY; i++) {
+        let x = (Math.random() - 0.5) * 230;
+        let z = (Math.random() - 0.5) * 230;
+        if (Math.abs(x) < 8 && Math.abs(z) < 8) continue;
+        createTree(x, z);
+      }
+
+      function spawnBranch() {
+        if (branches.length >= CONFIG.MAX_BRANCHES) return;
+        const branch = new THREE.Group();
+        const stick = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 0.1, 0.8),
+          new THREE.MeshStandardMaterial({
+            color: 0x3d2b1f,
+            emissive: 0xffaa44,
+            emissiveIntensity: 0.3,
+          }),
+        );
+        stick.rotation.y = Math.random() * Math.PI;
+        branch.add(stick);
+        const bl = new THREE.PointLight(0xff9900, 0.4, 4);
+        bl.position.y = 0.5;
+        branch.add(bl);
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 15 + Math.random() * 90;
+        branch.position.set(Math.cos(ang) * dist, 0.05, Math.sin(ang) * dist);
+        scene.add(branch);
+        branches.push(branch);
+      }
+      for (let i = 0; i < CONFIG.MAX_BRANCHES; i++) spawnBranch();
+
+      const snG = new THREE.BufferGeometry();
+      const snP = new Float32Array(2500 * 3);
+      for (let i = 0; i < snP.length; i++) snP[i] = (Math.random() - 0.5) * 120;
+      snG.setAttribute("position", new THREE.BufferAttribute(snP, 3));
+      const snow = new THREE.Points(
+        snG,
+        new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.1,
+          transparent: true,
+          opacity: 0.6,
+        }),
+      );
+      scene.add(snow);
+
+      function resetWolves() {
+        wolves.forEach((w) => scene.remove(w.mesh));
+        wolves = [];
+        for (let i = 0; i < CONFIG.WOLF_COUNT; i++) {
+          const wolf = new THREE.Group();
+          const body = new THREE.Mesh(
+            new THREE.BoxGeometry(0.6, 0.8, 1.4),
+            new THREE.MeshStandardMaterial({ color: 0x222222 }),
+          );
+          body.position.y = 0.6;
+          wolf.add(body);
+          const head = new THREE.Mesh(
+            new THREE.BoxGeometry(0.5, 0.5, 0.6),
+            new THREE.MeshStandardMaterial({ color: 0x111111 }),
+          );
+          head.position.set(0, 1.0, 0.8);
+          wolf.add(head);
+          const e1 = new THREE.Mesh(
+            new THREE.SphereGeometry(0.05),
+            new THREE.MeshBasicMaterial({ color: 0xff0000 }),
+          );
+          e1.position.set(0.15, 1.1, 1.1);
+          wolf.add(e1);
+          const e2 = e1.clone();
+          e2.position.x = -0.15;
+          wolf.add(e2);
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 50 + Math.random() * 50;
+          const ax = Math.cos(ang) * dist,
+            az = Math.sin(ang) * dist;
+          wolf.position.set(ax, 0, az);
+          scene.add(wolf);
+          wolves.push({
+            mesh: wolf,
+            anchor: new THREE.Vector3(ax, 0, az),
+            patrolRadius: 20 + Math.random() * 10,
+            lastHowl: 0,
+            phase: Math.random() * Math.PI * 2,
+            fleeing: false,
+            fleeTimer: 0,
+          });
+        }
+      }
+
+      // --- Menu Logic ---
+      const diffBtns = document.querySelectorAll(".diff-btn");
+      diffBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          diffBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          selectedField = btn.dataset.mode;
+        });
+      });
+
+      // --- Interaction Protocol ---
+      document.addEventListener("mousedown", (e) => {
+        if (!gameActive || isStunned || e.button !== 0) return;
+        sound.resume();
+        if (isCarryingWood) {
+          if (Math.hypot(camera.position.x, camera.position.z) < 4.5) {
+            isCarryingWood = false;
+            fireTime = Math.min(
+              CONFIG.MAX_FIRE_TIME,
+              fireTime + CONFIG.BRANCH_RECOVERY_VALUE,
+            );
+            document.getElementById("inventory-status").style.display = "none";
+            showMessage(
+              `Thermal energy replenished (+${CONFIG.BRANCH_RECOVERY_VALUE}s)`,
+            );
+            sound.playAction(400, "triangle");
+          } else {
+            showMessage("TOO FAR FROM FIRE TO MAINTAIN.");
+          }
+        } else {
+          let ci = -1,
+            md = 3.5;
+          for (let i = 0; i < branches.length; i++) {
+            const d = camera.position.distanceTo(branches[i].position);
+            if (d < md) {
+              md = d;
+              ci = i;
+            }
+          }
+          if (ci !== -1) {
+            scene.remove(branches[ci]);
+            branches.splice(ci, 1);
+            isCarryingWood = true;
+            document.getElementById("inventory-status").style.display = "block";
+            showMessage("Resource acquired.");
+            sound.playAction(800);
+          }
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        switch (e.code) {
+          case "KeyW":
+            moveForward = true;
+            break;
+          case "KeyS":
+            moveBackward = true;
+            break;
+          case "KeyA":
+            moveLeft = true;
+            break;
+          case "KeyD":
+            moveRight = true;
+            break;
+          case "ShiftLeft":
+            isSprinting = true;
+            break;
+        }
+      });
+      document.addEventListener("keyup", (e) => {
+        switch (e.code) {
+          case "KeyW":
+            moveForward = false;
+            break;
+          case "KeyS":
+            moveBackward = false;
+            break;
+          case "KeyA":
+            moveLeft = false;
+            break;
+          case "KeyD":
+            moveRight = false;
+            break;
+          case "ShiftLeft":
+            isSprinting = false;
+            break;
+        }
+      });
+      document.addEventListener("mousemove", (e) => {
+        if (document.pointerLockElement === document.body) {
+          yaw -= e.movementX * 0.0022;
+          pitch -= e.movementY * 0.0022;
+          pitch = Math.max(-Math.PI / 2.1, Math.min(Math.PI / 2.1, pitch));
+          camera.rotation.order = "YXZ";
+          camera.rotation.set(pitch, yaw, 0);
+        }
+      });
+
+      document.getElementById("start-btn").addEventListener("click", () => {
+        document.body.requestPointerLock();
+        document.getElementById("overlay").style.display = "none";
+        const protocol = DIFFICULTY_PROTOCOLS[selectedField];
+        Object.assign(CONFIG, protocol.overrides);
+
+        // Display Instruction Protocol
+        const help = document.getElementById("help-overlay");
+        help.style.opacity = "1";
+        setTimeout(() => {
+          help.style.opacity = "0";
+        }, 5000);
+
+        sound.init();
+        sound.resume();
+        gameActive = true;
+        fireTime = CONFIG.INITIAL_FIRE_TIME;
+        nightTime = CONFIG.GAME_DURATION;
+        stamina = CONFIG.STAMINA_MAX;
+        warmth = CONFIG.WARMTH_MAX;
+        nextWindTime = CONFIG.WIND_INTERVAL;
+        nextBranchTime = CONFIG.BRANCH_SPAWN_INTERVAL;
+        windActive = false;
+        isCarryingWood = false;
+        isStunned = false;
+        stunTimer = 0;
+        graceTimer = 0;
+        velocity.set(0, 0, 0);
+        camera.position.set(12, 1.7, 12);
+        scene.background.copy(nightSky);
+        ambientLight.intensity = dawnAmbient;
+        scene.fog.color.copy(nightSky);
+        resetWolves();
+      });
+
+      function showMessage(t) {
+        const m = document.getElementById("message-box");
+        m.innerText = t;
+        m.style.opacity = 1;
+        setTimeout(() => {
+          if (m.innerText === t) m.style.opacity = 0;
+        }, 3000);
+      }
+      function gameOver(win = false) {
+        gameActive = false;
+        document.exitPointerLock();
+        const o = document.getElementById("overlay");
+        o.style.display = "flex";
+        document.getElementById("status-title").innerText = win
+          ? "THERMAL STABILITY ACHIEVED"
+          : "CRITICAL THERMAL FAILURE";
+        document.getElementById("status-title").style.color = win
+          ? "#00ff88"
+          : "#ff4444";
+        document.getElementById("instructions").innerHTML = win
+          ? `Sunrise detected. Status: ${DIFFICULTY_PROTOCOLS[selectedField].displayName} confirmed.`
+          : "In the end, there was only ice.";
+        document.getElementById("start-btn").innerText = "RE-INITIALIZE";
+        sound.setWindIntensity(0);
+      }
+
+      // --- Loop Logic ---
+      let lastTimeLoop = performance.now();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = performance.now();
+        const dt = Math.min((t - lastTimeLoop) / 1000, 0.1);
+        lastTimeLoop = t;
+        if (gameActive) {
+          fireTime -= dt;
+          nightTime -= dt;
+          nextWindTime -= dt;
+          nextBranchTime -= dt;
+          document.getElementById("fire-timer").innerText =
+            `${Math.floor(Math.max(0, fireTime) / 60)}:${Math.floor(
+              Math.max(0, fireTime) % 60,
+            )
+              .toString()
+              .padStart(2, "0")}`;
+          document.getElementById("night-timer").innerText =
+            `${Math.floor(Math.max(0, nightTime) / 60)}:${Math.floor(
+              Math.max(0, nightTime) % 60,
+            )
+              .toString()
+              .padStart(2, "0")}`;
+          if (fireTime <= 0 || warmth <= 0) gameOver(false);
+          if (nightTime <= 0) gameOver(true);
+
+          if (nextBranchTime <= 0) {
+            spawnBranch();
+            nextBranchTime = CONFIG.BRANCH_SPAWN_INTERVAL;
+          }
+
+          const hD = Math.hypot(camera.position.x, camera.position.z);
+          if (hD < CONFIG.WARMTH_SAFE_RADIUS)
+            warmth = Math.min(
+              CONFIG.WARMTH_MAX,
+              warmth + CONFIG.WARMTH_REGEN * dt,
+            );
+          else
+            warmth -=
+              CONFIG.WARMTH_DRAIN *
+              (windActive ? CONFIG.BLIZZARD_DRAIN_MULT : 1.0) *
+              dt;
+          document.getElementById("warmth-bar").style.width =
+            `${Math.max(0, warmth)}%`;
+          document.getElementById("frost-vignette").style.opacity =
+            (1 - warmth / CONFIG.WARMTH_MAX) * 0.8;
+
+          // Blizzard Logic - Acoustic crackle removed
+          if (nextWindTime <= 0 && !windActive) {
+            nextWindTime = CONFIG.WIND_INTERVAL;
+            if (Math.random() < CONFIG.WIND_CHANCE) {
+              windActive = true;
+              windTimer = CONFIG.WIND_DURATION;
+              fireTime *= CONFIG.WIND_FUEL_PENALTY;
+              document.getElementById("wind-alert").style.opacity = 1;
+              showMessage(
+                "BLIZZARD DETECTED: Thermal dissipation accelerated.",
+              );
+            }
+          }
+          if (windActive) {
+            windTimer -= dt;
+            sound.setWindIntensity(1.0);
+            if (windTimer <= 0) {
+              windActive = false;
+              document.getElementById("wind-alert").style.opacity = 0;
+              sound.setWindIntensity(0);
+            }
+          }
+
+          if (nightTime < 60) {
+            const p = 1 - nightTime / 60;
+            scene.background.lerpColors(nightSky, dawnSky, p);
+            scene.fog.color.copy(scene.background);
+            ambientLight.intensity =
+              dawnAmbient + p * (dayAmbient - dawnAmbient);
+          }
+
+          const sCont = document.getElementById("status-container"),
+            sFill = document.getElementById("status-bar-fill"),
+            sText = document.getElementById("status-text");
+          if (isStunned) {
+            stunTimer -= dt;
+            sCont.style.display = "flex";
+            sText.innerText = "Shock Recovery";
+            sFill.style.width = `${(stunTimer / CONFIG.WOLF_STUN_DURATION) * 100}%`;
+            document.getElementById("stun-vignette").style.opacity = Math.min(
+              1,
+              stunTimer / 2,
+            );
+            if (stunTimer <= 0) {
+              isStunned = false;
+              graceTimer = CONFIG.WOLF_GRACE_DURATION;
+              document.getElementById("stun-vignette").style.opacity = 0;
+            }
+          } else if (graceTimer > 0) {
+            graceTimer -= dt;
+            sCont.style.display = "flex";
+            sText.innerText = "Grace Period";
+            sFill.style.width = `${(graceTimer / CONFIG.WOLF_GRACE_DURATION) * 100}%`;
+            sFill.style.background = "#ffff00";
+            if (graceTimer <= 0) sCont.style.display = "none";
+          } else {
+            sCont.style.display = "none";
+          }
+
+          if (!isStunned) {
+            const id = new THREE.Vector3(
+              Number(moveRight) - Number(moveLeft),
+              0,
+              Number(moveBackward) - Number(moveForward),
+            );
+            let limit = CONFIG.WALK_SPEED;
+            if (isSprinting && id.lengthSq() > 0 && stamina > 0) {
+              limit *= CONFIG.SPRINT_MULT;
+              stamina -= CONFIG.STAMINA_DRAIN * dt;
+            } else {
+              stamina = Math.min(
+                CONFIG.STAMINA_MAX,
+                stamina + CONFIG.STAMINA_REGEN * dt,
+              );
+            }
+            document.getElementById("stamina-bar").style.width = `${stamina}%`;
+            if (id.lengthSq() > 0) {
+              id.normalize();
+              const mv = id.applyQuaternion(camera.quaternion);
+              mv.y = 0;
+              mv.normalize();
+              velocity.add(mv.multiplyScalar(CONFIG.PHYSICS_ACCEL * dt));
+              footstepTimer -= dt * (isSprinting ? 2 : 1);
+              if (footstepTimer <= 0) {
+                sound.playFootstep(isSprinting ? 1.5 : 1);
+                footstepTimer = 0.45;
+              }
+            }
+            velocity.add(
+              velocity.clone().multiplyScalar(-CONFIG.PHYSICS_FRIC * dt),
+            );
+            if (velocity.length() > limit) velocity.setLength(limit);
+            const np = camera.position
+              .clone()
+              .add(velocity.clone().multiplyScalar(dt));
+            let col = Math.hypot(np.x, np.z) < 1.4;
+            if (!col) {
+              for (let t_pos of treePositions) {
+                if (
+                  Math.abs(np.x - t_pos.x) < 2.5 &&
+                  Math.abs(np.z - t_pos.z) < 2.5
+                ) {
+                  if (
+                    Math.hypot(np.x - t_pos.x, np.z - t_pos.z) <
+                    t_pos.radius + CONFIG.PLAYER_RADIUS
+                  ) {
+                    col = true;
+                    break;
+                  }
+                }
+              }
+            }
+            if (!col) camera.position.copy(np);
+            else velocity.set(0, 0, 0);
+            if (camera.position.length() > 105)
+              camera.position.normalize().multiplyScalar(105);
+          }
+          camera.position.y = 1.7;
+
+          wolves.forEach((w) => {
+            const dp = w.mesh.position.distanceTo(camera.position),
+              da = camera.position.distanceTo(w.anchor),
+              df = w.mesh.position.length();
+            let target,
+              speed = CONFIG.WOLF_SPEED_PATROL;
+            if (w.fleeing) {
+              target = w.anchor;
+              speed = CONFIG.WOLF_SPEED_FLEE;
+              w.fleeTimer -= dt;
+              if (w.fleeTimer <= 0) w.fleeing = false;
+            } else if (
+              da < w.patrolRadius * CONFIG.WOLF_DETECTION_RADIUS_MULT &&
+              df > CONFIG.WOLF_FIRE_FEAR_RADIUS
+            ) {
+              target = camera.position;
+              speed = CONFIG.WOLF_SPEED_HUNT;
+              if (t - w.lastHowl > 15000 && Math.random() < 0.005) {
+                sound.playWolf();
+                w.lastHowl = t;
+              }
+            } else {
+              const off = new THREE.Vector3(
+                Math.cos(t * 0.001 + w.phase) * w.patrolRadius,
+                0,
+                Math.sin(t * 0.001 + w.phase) * w.patrolRadius,
+              );
+              target = w.anchor.clone().add(off);
+            }
+            const dir = new THREE.Vector3()
+              .subVectors(target, w.mesh.position)
+              .normalize();
+            if (!w.fleeing && df < CONFIG.WOLF_FIRE_FEAR_RADIUS + 1) {
+              w.mesh.position.add(
+                w.mesh.position
+                  .clone()
+                  .normalize()
+                  .multiplyScalar(6 * dt),
+              );
+            } else if (!w.fleeing && (isStunned || graceTimer > 0) && dp < 10) {
+              w.mesh.position.add(
+                new THREE.Vector3()
+                  .subVectors(w.mesh.position, camera.position)
+                  .normalize()
+                  .multiplyScalar(speed * dt),
+              );
+            } else {
+              w.mesh.position.add(dir.clone().multiplyScalar(speed * dt));
+            }
+            w.mesh.lookAt(target.x, 0, target.z);
+            if (dp < 1.5 && !isStunned && graceTimer <= 0) {
+              isStunned = true;
+              stunTimer = CONFIG.WOLF_STUN_DURATION;
+              if (isCarryingWood) {
+                isCarryingWood = false;
+                document.getElementById("inventory-status").style.display =
+                  "none";
+                showMessage("ASSET LOSS: Neural shock initiated.");
+              } else {
+                showMessage("NEURAL SHOCK: System suspension.");
+              }
+              sound.playAction(60, "sawtooth", 0.2);
+              velocity.set(0, 0, 0);
+              w.fleeing = true;
+              w.fleeTimer = 8.0;
+            }
+          });
+
+          const vF = Math.min(fireTime, 100);
+          const fsB = 0.4 + (vF / CONFIG.INITIAL_FIRE_TIME) * 0.7;
+          const flk = 1.0 + Math.sin(t * 0.01) * 0.1;
+          fireMesh.scale.set(
+            fsB * flk,
+            fsB * flk * (1.1 + Math.sin(t * 0.02) * 0.1),
+            fsB * flk,
+          );
+          outerFireMesh.scale.set(
+            fsB * 1.3 * flk,
+            fsB * 1.1 * flk,
+            fsB * 1.3 * flk,
+          );
+          fireLight.intensity = (1.2 + Math.random() * 0.4) * (fsB + 0.5);
+
+          const pArr = snow.geometry.attributes.position.array;
+          const ss = windActive ? 25 : 6;
+          for (let i = 1; i < pArr.length; i += 3) {
+            pArr[i] -= dt * ss;
+            if (windActive) pArr[i - 1] += dt * 12;
+            if (pArr[i] < 0) pArr[i] = 60;
+          }
+          snow.geometry.attributes.position.needsUpdate = true;
+        }
+        renderer.render(scene, camera);
+      }
+      window.onload = animate;
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>
